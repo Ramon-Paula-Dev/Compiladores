@@ -1,16 +1,16 @@
 import sys
-from lexer import lexer # Puxando o lexer que já fez
+from lexer import lexer #Puxando o lexer que já fez
 
 class TabelaDeSimbolos:
     def __init__(self):
-        # A tabela de símbolos é uma pilha de dicionários. Cada dicionário representa um escopo.
+        #A tabela de símbolos é uma pilha de dicionários. Cada dicionário representa um escopo.
         self.escopos = [{}] 
 
     def entrar_escopo(self):
         self.escopos.append({})
 
     def sair_escopo(self):
-        # Varre as variáveis do bloco para ver quais não foram usadas antes de destruí-lo
+        #Varre as variáveis do bloco para ver quais não foram usadas antes de destruí-lo
         variaveis_nao_usadas = []
         
         if not self.escopos: 
@@ -22,7 +22,7 @@ class TabelaDeSimbolos:
             if not info['usada']:
                 variaveis_nao_usadas.append((nome, info['linha'], info['coluna']))
 
-        # Só sai se não for o global
+        #Só sai se não for o global
         if len(self.escopos) > 1:
             self.escopos.pop()
             
@@ -31,17 +31,17 @@ class TabelaDeSimbolos:
     def declarar(self, nome, tipo, linha, coluna):
         escopo_atual = self.escopos[-1]
         if nome in escopo_atual:
-            return False # Variável já declarada neste escopo exato
+            return False #Variável já declarada neste escopo exato
         
-        # Salva como um dicionário para guardar se ela foi usada
+        #Salva como um dicionário para guardar se ela foi usada
         escopo_atual[nome] = {'tipo': tipo, 'usada': False, 'linha': linha, 'coluna': coluna}
         return True
 
     def buscar_geral(self, nome):
-        # Busca a variável do escopo mais interno (atual) até o mais externo (global)
+        #Busca a variável do escopo mais interno (atual) até o mais externo (global)
         for escopo in reversed(self.escopos):
             if nome in escopo:
-                escopo[nome]['usada'] = True # Marca que a variável foi utilizada
+                escopo[nome]['usada'] = True #Marca que a variável foi utilizada
                 return escopo[nome]['tipo']
         return None
 
@@ -49,28 +49,26 @@ class TabelaDeSimbolos:
 class Parser:
     def __init__(self, tokens):
         self.tokens = tokens
-        self.pos = 0 # Ponteiro para saber em qual token está na lista
+        self.pos = 0 #Ponteiro para saber em qual token está na lista
         
-        # Pega o primeiro token se a lista não estiver vazia
+        #Pega o primeiro token se a lista não estiver vazia
         self.current_token = self.tokens[self.pos] if self.tokens else None
         
-        self.errors = [] # Lista para guardar erros sintáticos
-        self.semantic_errors = [] # Lista para guardar os erros semânticos
-        self.warnings = [] # Lista para guardar os warnings
-        self.tabela_simbolos = TabelaDeSimbolos() # Instancia o motor semântico
+        self.errors = [] #Lista para guardar erros sintáticos
+        self.semantic_errors = [] #Lista para guardar os erros semânticos
+        self.warnings = [] #Lista para guardar os warnings
+        self.tabela_simbolos = TabelaDeSimbolos() #Instancia o motor semântico
 
-        # --- VARIÁVEIS PARA GERADOR MIPS DIRETAMENTE NA SINTAXE ---
+        #VARIÁVEIS PARA GERADOR MIPS DIRETAMENTE NA SINTAXE
         self.mips_data = [".data"]
         self.mips_text = [".text", ".globl main", "main:"]
         self.reg_count = 0
         self.label_count = 0
-        self.variaveis_declaradas = set() # Para não duplicar variáveis no .data
+        self.variaveis_declaradas = set() #Para não duplicar variáveis no .data
 
-    # ==========================================
-    #        MÉTODOS AUXILIARES DO MIPS
-    # ==========================================
+    #MÉTODOS AUXILIARES DO MIPS
     def novo_reg(self):
-        # Gera um registador infinito $t0, $t1, $t2...
+        #Gera um registador infinito $t0, $t1, $t2...
         reg = f"$t{self.reg_count}"
         self.reg_count += 1
         return reg
@@ -81,7 +79,7 @@ class Parser:
         return lbl
 
     def finalizar_mips(self, ficheiro_saida="codigo_gerado.asm"):
-        # Fim do programa no MIPS (syscall de término)
+        #Fim do programa no MIPS (syscall de término)
         self.mips_text.append("    li $v0, 10") 
         self.mips_text.append("    syscall")
         
@@ -91,17 +89,13 @@ class Parser:
             f.write("\n")
             for linha in self.mips_text:
                 f.write(linha + "\n")
-
-    # ==========================================
-    #        MÉTODOS DO PARSER / SINTAXE
-    # ==========================================
     def advance(self):
-        # Anda uma casa na lista de tokens e pega o proximo
+        #Anda uma casa na lista de tokens e pega o proximo
         self.pos += 1
         if self.pos < len(self.tokens):
             self.current_token = self.tokens[self.pos]
         else:
-            self.current_token = None # EOF (fim do arquivo)
+            self.current_token = None #EOF (fim do arquivo)
 
     def match(self, expected_kind, expected_value=None):
         if not self.current_token:
@@ -142,7 +136,7 @@ class Parser:
         if tipo_esperado == 'int' and tipo_recebido == 'float':
             self.reporta_erro_semantico(f"Incompatibilidade: A variável '{nome_var}' é 'int' e não pode receber um valor 'float' (perda de precisão).", linha, coluna)
         elif tipo_esperado == 'float' and tipo_recebido == 'int':
-            pass
+            self.reporta_erro_semantico(f"Incompatibilidade: A variável '{nome_var}' é 'float' e não pode receber um valor 'int'.", linha, coluna)
         elif tipo_esperado != tipo_recebido:
             self.reporta_erro_semantico(f"Incompatibilidade: A variável '{nome_var}' é do tipo '{tipo_esperado}', mas está a receber '{tipo_recebido}'.", linha, coluna)
 
@@ -206,7 +200,7 @@ class Parser:
         if not self.tabela_simbolos.declarar(variavel_nome, type_token, linha_decl, col_decl):
             self.reporta_erro_semantico(f"A variável '{variavel_nome}' já foi declarada neste escopo.", linha_decl, col_decl)
         else:
-            # GERADOR MIPS: Adiciona variável à secção .data se ainda não existir
+            #GERADOR MIPS: Adiciona variável à secção .data se ainda não existir
             if variavel_nome not in self.variaveis_declaradas:
                 self.mips_data.append(f"{variavel_nome}: .word 0")
                 self.variaveis_declaradas.add(variavel_nome)
@@ -219,7 +213,7 @@ class Parser:
                 tipo_recebido = expressao['eval_type']
                 self.checar_tipos_atribuicao(type_token, tipo_recebido, variavel_nome, linha_decl, col_decl)
             
-            # GERADOR MIPS: Grava o valor da expressão na memória da variável
+            #GERADOR MIPS: Grava o valor da expressão na memória da variável
             reg_valor = expressao['reg']
             self.mips_text.append(f"    sw {reg_valor}, {variavel_nome}")
 
@@ -248,7 +242,7 @@ class Parser:
         if tipo_var:
             self.checar_tipos_atribuicao(tipo_var, tipo_recebido, variavel_nome, linha_uso, col_uso)
 
-        # GERADOR MIPS: Grava o valor calculado na variável
+        #GERADOR MIPS: Grava o valor calculado na variável
         reg_valor = expr['reg']
         self.mips_text.append(f"    sw {reg_valor}, {variavel_nome}")
 
@@ -265,24 +259,24 @@ class Parser:
         lbl_false = self.nova_label("if_false")
         lbl_end = self.nova_label("if_fim")
         
-        # GERADOR MIPS: Se a condição for 0 (falsa), salta para o false/else
+        #GERADOR MIPS: Se a condição for 0 (falsa), salta para o false/else
         self.mips_text.append(f"    beq {condition['reg']}, $zero, {lbl_false}")
         
         if not self.match('DELIM', ')'): raise Exception("Panic")
 
         self.parse_block() 
         
-        # GERADOR MIPS: Fim do bloco True, salta para o final
+        #GERADOR MIPS: Fim do bloco True, salta para o final
         self.mips_text.append(f"    j {lbl_end}")
         
-        # GERADOR MIPS: Label do Else/False
+        #GERADOR MIPS: Label do Else/False
         self.mips_text.append(f"{lbl_false}:")
 
         if self.current_token and self.current_token[0] == 'ELSE':
             self.advance() 
             self.parse_block()
 
-        # GERADOR MIPS: Label do Fim do IF
+        #GERADOR MIPS: Label do Fim do IF
         self.mips_text.append(f"{lbl_end}:")
 
     def parse_while(self):
@@ -291,20 +285,20 @@ class Parser:
         lbl_inicio = self.nova_label("while_inicio")
         lbl_fim = self.nova_label("while_fim")
         
-        # GERADOR MIPS: Início do laço
+        #GERADOR MIPS: Início do laço
         self.mips_text.append(f"{lbl_inicio}:")
         
         if not self.match('DELIM', '('): raise Exception("Panic")
         condition = self.parse_expression()
         
-        # GERADOR MIPS: Testa a condição, se 0, sai do laço
+        #GERADOR MIPS: Testa a condição, se 0, sai do laço
         self.mips_text.append(f"    beq {condition['reg']}, $zero, {lbl_fim}")
         
         if not self.match('DELIM', ')'): raise Exception("Panic")
 
         self.parse_block()
         
-        # GERADOR MIPS: Volta para avaliar a condição
+        #GERADOR MIPS: Volta para avaliar a condição
         self.mips_text.append(f"    j {lbl_inicio}")
         self.mips_text.append(f"{lbl_fim}:")
 
@@ -318,7 +312,7 @@ class Parser:
 
         self.tabela_simbolos.entrar_escopo() 
 
-        # Parte 1: Init
+        #Parte 1: Init
         if self.current_token[0] in ('INT', 'FLOAT', 'CHAR'):
             self.parse_declaracao_variavel() 
         elif self.current_token[0] == 'IDENT':
@@ -331,21 +325,21 @@ class Parser:
         lbl_corpo = self.nova_label("for_corpo")
         lbl_inc = self.nova_label("for_incremento")
         
-        # GERADOR MIPS: Início do For
+        #GERADOR MIPS: Início do For
         self.mips_text.append(f"{lbl_inicio}:")
 
-        # Parte 2: Condição
+        #Parte 2: Condição
         condition = self.parse_expression()
         self.mips_text.append(f"    beq {condition['reg']}, $zero, {lbl_fim}")
-        # Salta direto para o corpo do For para não executar o incremento na primeira vez
+        #Salta direto para o corpo do For para não executar o incremento na primeira vez
         self.mips_text.append(f"    j {lbl_corpo}") 
         
         if not self.match('DELIM', ';'): raise Exception("Panic")
 
-        # GERADOR MIPS: Label do incremento (será chamado após o corpo)
+        #GERADOR MIPS: Label do incremento (será chamado após o corpo)
         self.mips_text.append(f"{lbl_inc}:")
 
-        # Parte 3: Incremento
+        #Parte 3: Incremento
         if self.current_token and self.current_token[0] == 'IDENT':
             variavel_nome = self.current_token[1]
             linha_inc, col_inc = self.current_token[2], self.current_token[3]
@@ -362,22 +356,22 @@ class Parser:
                 if tipo_var:
                     self.checar_tipos_atribuicao(tipo_var, tipo_recebido, variavel_nome, linha_inc, col_inc)
                 
-                # MIPS: Atualiza variável do incremento
+                #MIPS: Atualiza variável do incremento
                 self.mips_text.append(f"    sw {expr['reg']}, {variavel_nome}")
         
-        # Volta ao início para testar a condição de novo após o incremento
+        #Volta ao início para testar a condição de novo após o incremento
         self.mips_text.append(f"    j {lbl_inicio}")
         
         if not self.match('DELIM', ')'): raise Exception("Panic")
 
-        # GERADOR MIPS: Início do Corpo do For
+        #GERADOR MIPS: Início do Corpo do For
         self.mips_text.append(f"{lbl_corpo}:")
         self.parse_block(cria_escopo=False)
         
-        # No fim do corpo, salta para fazer o incremento
+        #No fim do corpo, salta para fazer o incremento
         self.mips_text.append(f"    j {lbl_inc}")
         
-        # GERADOR MIPS: Fim do for
+        #GERADOR MIPS: Fim do for
         self.mips_text.append(f"{lbl_fim}:")
         
         nao_usadas = self.tabela_simbolos.sair_escopo() 
@@ -424,7 +418,7 @@ class Parser:
                     self.reporta_erro_semantico(f"Operação lógica '{op}' inválida entre tipos incompatíveis ('{tipo_esq}' e '{tipo_dir}').", linha_op, col_op)
                 eval_type = 'int'
 
-            # GERADOR MIPS: Emitir a instrução da operação no registador
+            #GERADOR MIPS: Emitir a instrução da operação no registador
             reg_resultado = self.novo_reg()
             mapa_op = {
                 '+': 'add', '-': 'sub', '*': 'mul', '/': 'div',
@@ -435,7 +429,7 @@ class Parser:
                 inst_mips = mapa_op[op]
                 self.mips_text.append(f"    {inst_mips} {reg_resultado}, {left['reg']}, {right['reg']}")
 
-            # Atualiza o left para reter o registador e continuar a expressão
+            #Atualiza o left para reter o registador e continuar a expressão
             left = {'eval_type': eval_type, 'reg': reg_resultado}
             
         return left
@@ -448,7 +442,7 @@ class Parser:
         kind, value, linha, coluna = self.current_token
         eval_type = 'unknown'
         
-        reg_termo = self.novo_reg() # Registador onde o valor deste termo será colocado
+        reg_termo = self.novo_reg() #Registador onde o valor deste termo será colocado
         
         if kind in ('IDENT', 'NUM_INT', 'NUM_FLOAT', 'STR_LIT', 'CHAR_LIT'):
             self.advance()
@@ -460,23 +454,23 @@ class Parser:
                 else:
                     eval_type = tipo_var
                 
-                # GERADOR MIPS: Carrega o valor da variável
+                #GERADOR MIPS: Carrega o valor da variável
                 self.mips_text.append(f"    lw {reg_termo}, {value}")
                 
             elif kind == 'NUM_INT': 
                 eval_type = 'int'
-                # GERADOR MIPS: Carrega número inteiro
+                #GERADOR MIPS: Carrega número inteiro
                 self.mips_text.append(f"    li {reg_termo}, {value}")
                 
             elif kind == 'NUM_FLOAT': 
                 eval_type = 'float'
-                # (Simplificação: trata floats como se estivessem em registadores normais)
+                #(Simplificação: trata floats como se estivessem em registadores normais)
                 self.mips_text.append(f"    li {reg_termo}, {int(float(value))}")
                 
             elif kind in ('STR_LIT', 'CHAR_LIT'): 
                 eval_type = 'char'
-                # Carrega o código ASCII se for char
-                if len(value) == 3 and kind == 'CHAR_LIT': # Ex: 'a'
+                #Carrega o código ASCII se for char
+                if len(value) == 3 and kind == 'CHAR_LIT': #Ex: 'a'
                     self.mips_text.append(f"    li {reg_termo}, {ord(value[1])}")
             
             return {'eval_type': eval_type, 'reg': reg_termo}
@@ -492,14 +486,14 @@ class Parser:
 
 
 def main():
-    # Agora exige 3 argumentos (o script python, o arquivo de entrada e o de saída)
+    #Agora exige 3 argumentos (o script python, o arquivo de entrada e o de saída)
     if len(sys.argv) < 3:
         print("Uso incorreto!")
         print("Digite no terminal: python parser.py <arquivo_de_entrada.txt> <arquivo_de_saida.asm>")
         return
     
     code_txt = sys.argv[1]
-    arquivo_saida = sys.argv[2] # Pega o nome do arquivo de saída passado pelo terminal
+    arquivo_saida = sys.argv[2] #Pega o nome do arquivo de saída passado pelo terminal
     
     try:
         with open(code_txt, 'r') as arq:
@@ -514,7 +508,7 @@ def main():
         
         print(f"\n[Compilador] Analisando: {code_txt}")
         
-        # O programa é analisado e o código MIPS é gerado nativamente neste passo
+        #O programa é analisado e o código MIPS é gerado nativamente neste passo
         parser.parse_program() 
         
         if parser.errors or parser.semantic_errors or parser.warnings:
@@ -533,10 +527,10 @@ def main():
                 for aviso in parser.warnings:
                     print(f" -> {aviso}")
                     
-        # Se não houver erros sintáticos ou semânticos graves, escreve o MIPS no arquivo escolhido pelo usuário!
+        #Se não houver erros sintáticos ou semânticos graves, escreve o MIPS no arquivo escolhido pelo usuário!
         if not parser.errors and not parser.semantic_errors:
             print("\n[SUCESSO] Código analisado sem erros sintáticos ou semânticos!")
-            parser.finalizar_mips(arquivo_saida) # Passa a variável aqui
+            parser.finalizar_mips(arquivo_saida) #Passa a variável aqui
             print(f"[MIPS] Código Assembly gerado e salvo em: '{arquivo_saida}'")
 
     except FileNotFoundError:
