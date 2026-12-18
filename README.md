@@ -17,3 +17,24 @@ O primeiro argumento identifica o código de entrada e o segundo define o destin
 1. Compile um programa válido e confira a mensagem de sucesso e o arquivo gerado.
 2. Em uma cópia, altere uma atribuição para usar tipos incompatíveis.
 3. Execute com outro nome de saída. Confira os diagnósticos e se a geração foi interrompida diante de erros semânticos.
+
+## Arquitetura
+
+1. Léxico e tokenização (`lexer.py`).
+2. Parsing, tipos e escopos (`parser.py`).
+3. Geração de Assembly MIPS.
+
+## Exemplos disponíveis
+
+- [Programa de entrada](codigo.txt)
+- [Programa com erro](codigo_com_erro.txt)
+- [Exemplo de saída](saida.asm)
+
+Execute com um destino temporário para preservar os arquivos versionados:
+
+```sh
+python3 parser.py codigo.txt /tmp/compiler-example.asm
+python3 parser.py codigo_com_erro.txt /tmp/compiler-invalid.asm
+```
+
+Projeto acadêmico de compiladores. A execução e os testes de regressão devem ser verificados antes de uma release.
